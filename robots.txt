@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://anjalshrestha04.github.io/sitemap.xml
