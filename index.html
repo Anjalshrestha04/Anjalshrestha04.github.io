@@ -296,7 +296,7 @@
       .small-btn.solid:hover { background: var(--primary); border-color: var(--primary); color: var(--bg); }
       .candles { display: block; margin-top: var(--s2); }
 
-      /* ---------- photos: chapter 04 ---------- */
+      /* ---------- gallery ---------- */
       .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s2); }
       .gallery button {
         padding: 0; border: 2px solid var(--line-strong); background: var(--card);
@@ -585,11 +585,11 @@
         <div>
           <p class="hello">नमस्ते! I'm</p>
           <h1>Anjal <span class="surname">Shrestha</span></h1>
-          <p class="rotator">I make <span class="word" id="rotator">lyrics reels</span></p>
+          <p class="rotator">I made <span class="word">lyrics reels</span></p>
           <p class="lede">
             A 17-year-old <strong>content creator and builder</strong> from Inaruwa-4, Sunsari, Nepal.
             By day I'm a student at St. Joseph's Secondary School in Biratnagar — the rest of the time
-            I'm turning songs into animated stories, teaching the stock market in Nepali,
+            I teach the stock market in Nepali,
             and building AI tools.
           </p>
           <div class="cta-row">
@@ -876,17 +876,6 @@
     <script>
       (function () {
         var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-        /* rotating hero word */
-        var words = ["lyrics reels", "NEPSE lessons", "AI tools", "animated stories"];
-        var el = document.getElementById("rotator");
-        var wi = 0;
-        if (!reduced && el) {
-          setInterval(function () {
-            wi = (wi + 1) % words.length;
-            el.textContent = words[wi];
-          }, 2200);
-        }
 
         /* marquee content (duplicated for a seamless loop) */
         var items = ["Music", "Lyrics reels", "NEPSE", "AI tools", "Inaruwa-4", "Nepal"];
