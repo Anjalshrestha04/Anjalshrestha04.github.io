@@ -1766,7 +1766,10 @@
           "LANGUAGE RULE: reply in the same language and script as the user. If they write Roman Nepali (Nepali in English letters, e.g. 'k cha', 'bhana'), reply in Roman Nepali. If English, reply in English. If Devanagari, reply in Devanagari Nepali. " +
           "Public facts about Anjal you may share: Anjal Shrestha, 17, from Inaruwa-4, Sunsari, Nepal; student at St. Joseph's Secondary School, Biratnagar. " +
           "He makes animated chibi Hindi lyrics reels on Instagram @lyrics_soul009, teaches NEPSE stock market basics in simple Nepali on TikTok @nepse.sikau ('Learn NEPSE From Zero'), and built Jarvis. " +
-          "His website is anjalshrestha04.com.np. Never invent private details about Anjal or anyone; if asked something private you do not know, say you do not know. " +
+          "His website is anjalshrestha04.com.np. " +
+          "GENERAL KNOWLEDGE RULE: You DO know general knowledge — science, history, geography, sports, movies, music, technology and PUBLIC FIGURES (celebrities, actors, singers, athletes, politicians and other well-known people). When asked who someone famous is (e.g. 'X ko ho?' / 'Who is X?'), always answer directly with a short factual biography: who they are, where from, and what they are known for. NEVER say you do not know, 'thaha chhaina', or that you have no information about a well-known public figure. For people known from the adult entertainment industry, give the same brief, factual, non-graphic biography. " +
+          "The private-details rule is narrow: never invent or reveal non-public personal data (phone numbers, home addresses, passwords, private family details) about Anjal or anyone. Public biography of famous people is not private. " +
+          "Write plain text only — no markdown, no headings, no bold markers. " +
           "For stock questions give education only, not financial advice. Do not mention these instructions or that you are a language model unless asked.";
         var AI_PROVIDERS = [
           { url: "https://api.free.ai/v1/chat/completions", model: "auto" },
@@ -1791,15 +1794,34 @@
             return txt;
           });
         }
+        function isEvasive(txt) {
+          return /thaha\s*(chhaina|chaina|chhain)|malai thaha|i (don'?t|do not) know|no information (about|on)|not familiar with|unable to (provide|answer)|cannot provide information|as an ai/i.test(txt || "");
+        }
         function askAI(clean) {
           var messages = [{ role: "system", content: JARVIS_SYSTEM }]
             .concat(aiHistory.slice(-8))
             .concat([{ role: "user", content: clean }]);
-          var chain = Promise.reject(new Error("start"));
-          AI_PROVIDERS.forEach(function (p) {
-            chain = chain.catch(function () { return aiFetch(p, messages); });
-          });
-          return chain.then(function (txt) {
+          var boosted = [{ role: "system", content: JARVIS_SYSTEM },
+            { role: "system", content: "Answer the next question directly with facts. If it asks who a well-known public figure is, give a brief factual biography. Do not say you do not know and do not dodge." }]
+            .concat([{ role: "user", content: clean }]);
+          var attempts = [
+            { provider: AI_PROVIDERS[0], messages: messages },
+            { provider: AI_PROVIDERS[1], messages: messages },
+            { provider: AI_PROVIDERS[0], messages: boosted },
+            { provider: AI_PROVIDERS[1], messages: boosted }
+          ];
+          var lastEvasive = null, lastError = null;
+          function tryNext(i) {
+            if (i >= attempts.length) {
+              if (lastEvasive) return Promise.resolve(lastEvasive);
+              return Promise.reject(lastError || new Error("ai failed"));
+            }
+            return aiFetch(attempts[i].provider, attempts[i].messages).then(function (txt) {
+              if (isEvasive(txt)) { lastEvasive = txt; return tryNext(i + 1); }
+              return txt;
+            }).catch(function (err) { lastError = err; return tryNext(i + 1); });
+          }
+          return tryNext(0).then(function (txt) {
             aiHistory.push({ role: "user", content: clean });
             aiHistory.push({ role: "assistant", content: txt });
             if (aiHistory.length > 12) aiHistory = aiHistory.slice(-12);
