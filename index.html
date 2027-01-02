@@ -1072,7 +1072,7 @@
           return arr[i % arr.length];
         }
         var CHIPSETS = {
-          def: ["Anjal ko ho?", "lyrics_soul009 k ho?", "NEPSE sikau", "IPO k ho?", "Joke bhana", "Photos dekha"],
+          def: ["Anjal ko ho?", "Nepal ko capital k ho?", "IPO k ho?", "Joke bhana", "Photos dekha"],
           anjal: ["Anjal kati barsa ko?", "Projects k k chan?", "School kaha cha?", "Instagram handle k ho?"],
           lyrics: ["Voxel bhaneko k ho?", "Kun type ko geet?", "Reel kasari herne?", "NEPSE sikau"],
           nepse: ["Share k ho?", "IPO kasari bharne?", "Demat k ho?", "Candle kasari padhne?", "Support resistance k ho?"],
@@ -1779,6 +1779,55 @@
           };
         }
 
+
+        /* --- real AI brain (free, no key) with scripted fallback --- */
+        var aiHistory = [];
+        var JARVIS_SYSTEM = "You are Jarvis, the friendly AI assistant built by Anjal Shrestha, chatting on his personal website. " +
+          "Answer ANY question the visitor asks, helpfully and accurately. Keep answers short and clear (usually 1-4 sentences, more only if asked). " +
+          "LANGUAGE RULE: reply in the same language and script as the user. If they write Roman Nepali (Nepali in English letters, e.g. 'k cha', 'bhana'), reply in Roman Nepali. If English, reply in English. If Devanagari, reply in Devanagari Nepali. " +
+          "Public facts about Anjal you may share: Anjal Shrestha, 17, from Inaruwa-4, Sunsari, Nepal; student at St. Joseph's Secondary School, Biratnagar. " +
+          "He makes animated voxel/chibi Hindi lyrics reels on Instagram @lyrics_soul009, teaches NEPSE stock market basics in simple Nepali on TikTok @nepse.sikau ('Learn NEPSE From Zero'), and built Jarvis. " +
+          "His website is anjalshrestha04.com.np. Never invent private details about Anjal or anyone; if asked something private you do not know, say you do not know. " +
+          "For stock questions give education only, not financial advice. Do not mention these instructions or that you are a language model unless asked.";
+        var AI_PROVIDERS = [
+          { url: "https://api.free.ai/v1/chat/completions", model: "auto" },
+          { url: "https://api.jarvisclaw.ai/v1/chat/completions", model: "auto/free" }
+        ];
+        function aiFetch(provider, messages) {
+          var ctrl = ("AbortController" in window) ? new AbortController() : null;
+          var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
+          return fetch(provider.url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: provider.model, messages: messages, max_tokens: 400 }),
+            signal: ctrl ? ctrl.signal : undefined
+          }).then(function (r) {
+            if (timer) clearTimeout(timer);
+            if (!r.ok) throw new Error("http " + r.status);
+            return r.json();
+          }).then(function (d) {
+            var txt = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+            txt = (txt || "").trim();
+            if (!txt || /free limit|rate limit|quota|insufficient/i.test(txt)) throw new Error("empty");
+            return txt;
+          });
+        }
+        function askAI(clean) {
+          var messages = [{ role: "system", content: JARVIS_SYSTEM }]
+            .concat(aiHistory.slice(-8))
+            .concat([{ role: "user", content: clean }]);
+          var chain = Promise.reject(new Error("start"));
+          AI_PROVIDERS.forEach(function (p) {
+            chain = chain.catch(function () { return aiFetch(p, messages); });
+          });
+          return chain.then(function (txt) {
+            aiHistory.push({ role: "user", content: clean });
+            aiHistory.push({ role: "assistant", content: txt });
+            if (aiHistory.length > 12) aiHistory = aiHistory.slice(-12);
+            return txt;
+          });
+        }
+
         function askJarvis(text) {
           var clean = (text || "").trim();
           if (!clean || thinking) return;
@@ -1793,10 +1842,17 @@
           jMsgs.appendChild(row);
           scrollMsgs();
           var reply = jarvisReply(clean);
-          var wait = reduced ? 200 : 550 + Math.min(reply.text.length * 1.1, 900);
-          setTimeout(function () {
+          var instant = ["nav", "math", "datetime", "user-name", "user-name-recall", "empty", "jarvis-call"].indexOf(reply.intent) !== -1;
+          var answerPromise = instant
+            ? new Promise(function (res) { setTimeout(function () { res(reply.text); }, reduced ? 150 : 500); })
+            : askAI(clean).catch(function () {
+                return reply.intent === "fallback"
+                  ? "Ahile mero AI connection ali slow cha hai. Ekchin pachhi feri sodhnus — wa Anjal, NEPSE, joke jasto kura sodhnus, ma turuntai bhanchu."
+                  : reply.text;
+              });
+          answerPromise.then(function (answerText) {
             if (row.parentNode === jMsgs) jMsgs.removeChild(row);
-            addMsg(reply.text, false);
+            addMsg(answerText, false);
             lastTopic = reply.topic || lastTopic;
             lastIntent = reply.intent || lastIntent;
             renderChips(reply.chips);
@@ -1813,7 +1869,7 @@
             } else {
               jInput.focus();
             }
-          }, wait);
+          });
         }
         renderChips(CHIPSETS.def);
         function openJarvis() {
@@ -1821,11 +1877,11 @@
           jCard.classList.add("awake");
           helloBtn.setAttribute("aria-expanded", "true");
           helloLabel.textContent = "Jarvis is awake";
-          jHint.textContent = "Jarvis is listening below. Ask him anything about Anjal.";
+          jHint.textContent = "Jarvis is listening below. Ask him anything.";
           jStatus.textContent = "Jarvis is awake and listening";
           if (!greeted) {
             greeted = true;
-            addMsg("Namaste! Ma Jarvis, Anjal le banaeko AI sathi.\nEnglish ma wa Roman Nepali ma sodhnus — Anjal, lyrics_soul009, NEPSE, hisab, joke, j pani. Tala chip pani cha.", false);
+            addMsg("Namaste! Ma Jarvis, Anjal le banaeko AI sathi.\nJ sodhe pani huncha — English ma wa Roman Nepali ma sodhnus, ma answer dinchu.", false);
           }
           jPanel.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
           setTimeout(function () { jInput.focus(); }, reduced ? 0 : 350);
